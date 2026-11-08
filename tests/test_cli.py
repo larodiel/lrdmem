@@ -73,6 +73,35 @@ class CliTest(unittest.TestCase):
                     if flag not in ("-h", "--help"):
                         self.assertTrue(flag in readme, f"README lacks {prefix} {flag}")
 
+    def test_wiki_pages_name_only_real_commands_and_flags(self):
+        import argparse
+        import re
+        from pathlib import Path
+        from unittest import mock
+        grabbed = {}
+
+        def grab(parser, *args, **kwargs):
+            grabbed.setdefault("p", parser)
+            raise SystemExit(0)
+
+        with mock.patch.object(argparse.ArgumentParser, "parse_args", grab), self.assertRaises(SystemExit):
+            main(["--help"])
+        commands = {name: sub for action in grabbed["p"]._actions if isinstance(action, argparse._SubParsersAction)
+                    for name, sub in action.choices.items()}
+        pages = sorted((Path(__file__).parent.parent / "docs/wiki").glob("*.md"))
+        self.assertTrue(pages)
+        for page in pages:
+            fenced = False
+            for line in page.read_text().splitlines():
+                fenced ^= line.startswith("```")
+                for name in re.findall(r"`lrdmem ([a-z][a-z-]*)", line) + (
+                        re.findall(r"^\s*lrdmem ([a-z][a-z-]*)", line) if fenced else []):
+                    self.assertIn(name, list(commands), f"{page.name} names an unknown command: lrdmem {name}")
+                    known = {f for a in commands[name]._actions for f in a.option_strings}
+                    if re.match(r"\s*lrdmem " + name + r"\b", line):
+                        for flag in re.findall(r"(?<![\w-])(--[a-z][a-z-]*)", line):
+                            self.assertIn(flag, known, f"{page.name}: lrdmem {name} has no {flag}")
+
 
 if __name__ == "__main__":
     unittest.main()
