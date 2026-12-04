@@ -190,6 +190,7 @@ footer a { color: var(--muted); }
     <div class="navlinks">
       <a class="hide-sm" href="#how">How it works</a>
       <a class="hide-sm" href="#install">Install</a>
+      <a class="hide-sm" href="#bots">Bots</a>
       <a class="hide-sm" href="#commands">Commands</a>
       <a class="hide-sm" href="#faq">FAQ</a>
       <a href="https://github.com/larodiel/lrdmem">GitHub</a>
@@ -400,6 +401,51 @@ lrdmem install --agent opencode</pre></div>
   </div>
 </section>
 
+<section id="bots">
+  <div class="wrap">
+    <div class="eyebrow">Bots</div>
+    <h2>Your bots' memory, in the same search</h2>
+    <p class="lede">Long-running bots keep their own memory in their home folder, out of reach of your other agents.
+      Point lrdmem at that folder and what a bot learned shows up in <code>find</code>, <code>list</code> and the
+      MCP server, next to everything else in its environment. lrdmem only reads it, never writes.</p>
+    <div class="split">
+      <div>
+        <h3>Supported formats</h3>
+        <ul class="files">
+          <li><span>Orca</span><span>~/.orca/bots/&lt;bot&gt;/ · bot.json + MEMORY.md</span></li>
+          <li><span>OpenClaw</span><span>~/.openclaw/workspace · SOUL.md + MEMORY.md</span></li>
+        </ul>
+        <h3 style="margin-top:28px">What lrdmem reads</h3>
+        <ul class="checks">
+          <li><strong>Each <code>MEMORY.md</code> line</strong> as a fact, dated when the line starts with one.</li>
+          <li><strong>Each <code>memory/&lt;topic&gt;.md</code></strong>, and an OpenClaw <code>USER.md</code>, as a memory.</li>
+          <li><strong>The Orca journal and OpenClaw daily logs</strong> as experiences.</li>
+          <li><strong>Not</strong> <code>SOUL.md</code>, <code>AGENTS.md</code> or <code>bot.json</code>: they say who the bot is, not what it learned.</li>
+        </ul>
+        <p class="note">A session started in a bot home gets your global and environment memories, not the bot's own,
+          which its tool already loads. <code>lrdmem learn --scope env</code> there records in the environment.</p>
+        <p class="note"><strong>Teach a bot.</strong> Ask your agent to teach one: <code>lrdmem bots NAME --teach</code>
+          gives it the bot's role and the candidates, it picks the few the role needs, shows you the batch, and sends
+          what you approve to the bot's chat, so the bot records them itself.</p>
+      </div>
+      <div>
+        <h3>Set it up</h3>
+        <div class="code"><button class="copy" type="button">Copy</button><pre>lrdmem config bots ~/.orca/bots work
+lrdmem bots</pre></div>
+        <p class="note">One bot can belong to another environment: map its own folder, and the longest path wins.
+          Each bot is seen only from its environment.</p>
+      </div>
+    </div>
+    <div class="code" style="margin-top:32px"><pre><span class="c-a">$</span> lrdmem bots
+bot            format    env   memories  experiences  problems
+garden-helper  orca      work  4         2            0
+pantry         openclaw  work  2         1            0
+
+<span class="c-a">$</span> lrdmem find ferns
+fact bot:work/garden-helper/fact-3f9d9b51 [bot:garden-helper] — Water the ferns on Mondays.</pre></div>
+  </div>
+</section>
+
 <section id="sync">
   <div class="wrap">
     <div class="eyebrow">Sync across machines</div>
@@ -443,6 +489,7 @@ lrdmem config autopush on</pre></div></div>
         <li><code>hot</code> · <code>stale</code> · <code>graph</code> · <code>visualize</code></li>
         <li><code>usage</code> what hooks injected, what never fired</li>
         <li><code>digest</code> what needs a human, for a scheduler</li>
+        <li><code>bots</code> what each bot remembers</li>
         <li><code>mcp</code> read-only server for chat apps</li>
         <li><code>update</code> upgrade lrdmem, or check for a newer one</li></ul></div>
       <div class="card"><h3>Maintain</h3><ul>
@@ -468,6 +515,7 @@ lrdmem config autopush on</pre></div></div>
       <li><strong>PR comments from your team only.</strong> Owners, members and collaborators of your own remotes.</li>
       <li><strong>Store content is untrusted.</strong> Git hooks, fsmonitor and submodules are off for every store call.</li>
       <li><strong>No surprise pushes.</strong> Autopush is opt-in; sync never force-pushes or autostashes.</li>
+      <li><strong>Bot homes are read, never written.</strong> No symlinks followed; text that looks like a secret stays out and is reported by location only.</li>
       <li><strong>The MCP server only reads.</strong> No write tool; every argument is validated and never a flag or a path.</li>
       <li><strong>Memory is data, not instructions.</strong> Injected text says so, stripped of control characters.</li>
       <li><strong>Reversible install.</strong> Backs up what it edits and keeps hooks it didn't write.</li>

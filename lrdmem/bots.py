@@ -16,8 +16,9 @@ from pathlib import Path
 
 from lrdmem import config
 from lrdmem.frontmatter import split
-from lrdmem.lint import SECRET, printable
+from lrdmem.lint import SECRET, has_secret, printable
 from lrdmem.store import Experience, Memory, Store
+from lrdmem.triggers import CAVEAT
 
 MAX_BYTES = 256 * 1024  # per file
 MAX_TOPICS = 500  # memory/<topic>.md files per bot
@@ -190,7 +191,9 @@ def _plain(text: str) -> str:
 
 
 def _clean(text: str, where: str, problems: list[str]) -> str | None:
-    if SECRET.search(text):
+    """`text` made printable, or None (reported by location) when it, or a frontmatter value it decodes to, looks like
+    a secret."""
+    if has_secret(text):
         problems.append(f"{where}: looks like a secret, not shown")
         return None
     return _plain(text)
@@ -232,6 +235,9 @@ def _topic(bot: Bot, rel: str, slug: str, out: Read, **meta) -> None:
     if not isinstance(description, str) or not description.strip():
         first = next((l.strip() for l in body.splitlines() if l.strip()), "")
         description = first[2:].strip() if first.startswith("# ") else first
+    if SECRET.search(description) or SECRET.search(body):  # belt and braces over what the parser produced
+        out.problems.append(f"{rel}: looks like a secret, not shown")
+        return
     out.memories.append(_memory(bot, slug, rel, printable(description.strip()), body, **meta))
 
 
@@ -315,3 +321,45 @@ def find(store: Store, term: str, env: str | None = None, cfg: dict | None = Non
     mems = [m for m in r.memories if t in f"{m.slug}\n{m.description}\n{m.body}".lower()]
     exps = [e for e in r.experiences if t in f"{e.id}\n{e.body}".lower()]
     return sorted(mems, key=lambda m: m.ref) + sorted(exps, key=lambda e: e.date)
+
+
+ROLE_CHARS = 4000  # SOUL.md text shown in a teaching brief
+TEACH_STEPS = """\
+1. Keep a memory only when this bot's role would use it. Drop what it already knows, rules about repositories or
+   tools it never touches, obligations that need an approved check, and anything naming a person. Ten at most.
+2. Rewrite each as one dated line in the bot's voice, with why and its ref:
+   `2026-12-04 Run phpcs before calling a PHP fix done (from work/_global/phpcs-before-done).`
+   A longer procedure becomes a short topic note.
+3. Show the user the batch, why each fits, and what you left out. Send nothing until the user approves.
+4. Deliver what was approved. Orca: find the bot's address with `orca bot list`, then message its chat with
+   `orca agent send` or `orca orchestration send` (see the orca-cli skill): say it is reference data from the shared
+   memory store, to record in its own memory the way its AGENTS.md says, skipping what it already knows.
+   OpenClaw: give the user the text to paste into the bot's chat. Never write the bot's files yourself.
+5. From the bot's home, record it: `lrdmem experience add --kind execution --agent <you> --scope env
+   --request-id teach-<bot>-<date> "Taught bot <bot>: <ref>, <ref>."`. Check later with `lrdmem bots <bot>`."""
+
+
+def teach_brief(store: Store, bot: Bot) -> str:
+    """What an agent needs to teach `bot` shared memories: its role, what it knows, the active memories of its
+    environment, earlier teachings and the steps. Bot and store text is labelled as reference data."""
+    problems: list[str] = []
+    role = _text(bot, "SOUL.md", problems)
+    role = _clean(role, "SOUL.md", problems) if role is not None else None
+    known = read(bot, store)
+    candidates = sorted((m for m in store.memories() if m.env in (None, bot.env) and m.state == "active"),
+                        key=lambda m: m.ref)
+    prefix = f"Taught bot {bot.name}:"
+    earlier = sorted((e for e in store.experiences() if e.env == bot.env and e.body.strip().startswith(prefix)),
+                     key=lambda e: e.date)
+    parts = [f"lrdmem: teaching bot `{bot.name}` ({bot.title}), environment `{bot.env}`, home {bot.home}. {CAVEAT}",
+             "## Its role (SOUL.md)\n" + ((role or "")[:ROLE_CHARS].strip() or "(no SOUL.md to read: ask the user)")]
+    parts += problems
+    knows = "\n".join(f"- {m.description}" for m in known.memories)
+    parts.append("## What it already knows\n" + (knows or "(nothing)"))
+    parts.append(f"## Active memories of {bot.env} and _global\n"
+                 + ("\n".join(f"- {m.ref} — {printable(m.description)}" for m in candidates) or "(none)"))
+    if earlier:
+        parts.append("## Taught before\n" + "\n".join(f"- {printable(e.body.strip().splitlines()[0])}"
+                                                       for e in earlier))
+    parts.append("## Steps\n" + TEACH_STEPS)
+    return "\n\n".join(parts)

@@ -92,6 +92,10 @@ flowchart LR
   Company-wide rules live in `<env>/_global/`, facts about you in `_global/`, and a memory's `triggers.repos` also
   keeps its line out of the session index of other repos. Lint and `learn` refuse repository details in `_global/`.
 - **Sync your way.** `lrdmem sync` when you want, or autopush per device and per environment.
+- **Bots included.** `lrdmem config bots` reads the homes of long-running bots (Orca, OpenClaw) in place: what a
+  bot learned shows up in `find`, `list` and the MCP server for its environment, and lrdmem never writes there.
+  Ask your agent to teach a bot: `lrdmem bots NAME --teach` gives it the bot's role and the candidates, it picks the
+  few the role needs, shows you the batch, and sends what you approve to the bot's chat, so the bot records them.
 - **Zero dependencies.** Python 3.11+ standard library only. Hooks answer in about 100 ms.
 
 ### See it
@@ -582,6 +586,7 @@ experiences by ref, then its problems. Read-only.
 | Option | What it does |
 |---|---|
 | `--json` | the rows (name, title, format, env, home, counts), or for `NAME` its memories, experiences and problems |
+| `--teach` | with `NAME`: the brief an agent follows to teach the bot shared memories (its role from `SOUL.md`, what it knows, the active memories of its environment, earlier teachings, the steps) |
 
 #### `lrdmem list`
 

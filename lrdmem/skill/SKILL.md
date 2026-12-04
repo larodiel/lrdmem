@@ -1,6 +1,6 @@
 ---
 name: lrdmem
-description: Use when the user corrects your work, a PR review asks for a change, the user rewrites or restructures your code, or confirms an unusual choice — records the lesson in the shared memory store; also after an error, decision, discovery or outcome worth remembering, when you need what applies to a file (lrdmem recall) or why a rule exists (lrdmem why), and at session start when memory decisions are pending.
+description: Use when the user corrects your work, a PR review asks for a change, the user rewrites or restructures your code, or confirms an unusual choice — records the lesson in the shared memory store; also after an error, decision, discovery or outcome worth remembering, when you need what applies to a file (lrdmem recall) or why a rule exists (lrdmem why), at session start when memory decisions are pending, and when the user asks to teach a bot (Orca, OpenClaw) the shared memories its role needs.
 ---
 
 # lrdmem: the shared memory store
@@ -127,7 +127,7 @@ generalize-procedure: `create --into` a procedural memory, or `reject`.
 - `lrdmem for <file>`: exactly what a hook injects for a file or command.
 - `lrdmem list`: every memory that applies to this repo, with type, state and confidence
   (`--env`, `--all`, `--types`, `--states`, `--json`). Start here to see what the store knows.
-- `lrdmem show <slug>`, `lrdmem find <term>`, `lrdmem hot`.
+- `lrdmem show <slug>`, `lrdmem find <term>`, `lrdmem hot`. To teach a bot: `lrdmem bots <name> --teach`.
 - `lrdmem revert <revision-id>` undoes one recorded change.
 
 ## Obligations

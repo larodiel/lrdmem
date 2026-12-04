@@ -22,6 +22,7 @@ lrdmem lint | graph --format html|json|dot -o OUT         # check and export the
 lrdmem visualize                                          # open the store as a 3D map
 lrdmem migrate [--infer-triggers] [--apply] [--env ENV]    # repair legacy memories (dry run unless --apply)
 lrdmem enroll [--env ENV] | config enroll PATH ENV        # register a repo, or a path whose repos enrol on first use
+lrdmem bots [NAME] [--teach] | config bots PATH ENV [--remove]   # read bot homes; --teach: brief to teach one
 lrdmem mcp [--cwd DIR]                                    # read-only MCP server on stdio for apps without hooks
 lrdmem allow [SLUG] | check --on stop|post-edit --files F...  # approve and run obligation checks
 lrdmem sync [ENV]                                         # commit, pull and push the store
@@ -185,6 +186,45 @@ memory names; read the dry run before `--apply`.
 `memory_show`, `memory_why`, `memory_list` and `memory_recall`. Point a client at it, for example in Claude Desktop's
 `claude_desktop_config.json`: `{"mcpServers": {"lrdmem": {"command": "lrdmem", "args": ["mcp", "--cwd", "/path/to/repo"]}}}`.
 It has no write tool; record memories from an agent with hooks or with `lrdmem learn`.
+
+## Bot memory
+
+Long-running bots keep their own memory in a home folder: Orca in `~/.orca/bots/<bot>/` (`bot.json`, `SOUL.md`,
+`MEMORY.md`, `memory/<topic>.md`, `memory/journal/YYYY-MM.md`), OpenClaw in `~/.openclaw/workspace` (`SOUL.md`,
+`MEMORY.md`, `USER.md`, `memory/YYYY-MM-DD.md`). `lrdmem config bots PATH ENV` makes lrdmem read the bot homes under
+`PATH`, or the home at `PATH`, as part of `ENV`; the longest configured path sets a bot's environment.
+
+| In the bot home | In lrdmem |
+|---|---|
+| each `- ...` line of `MEMORY.md` | a memory `fact-<hash>`, dated when the line starts with `YYYY-MM-DD` |
+| `memory/<topic>.md`, OpenClaw `USER.md` | a memory named after the file; its description is the first `# heading` or line |
+| Orca journal lines, OpenClaw daily files | experiences (`outcome` for a `done` journal line, else `execution`) |
+| `SOUL.md`, `AGENTS.md`, `CLAUDE.md`, `IDENTITY.md`, `bot.json` | nothing: identity, not memory |
+
+Bot nodes have `bot:<env>/<bot>/<id>` refs and show up in `find`, `list` and the MCP tools of their environment only.
+The store never resolves a `bot:` ref, so no edge, evidence or revision points at one, and consolidation ignores them.
+A fact's id comes from its text: when the bot or its tool rewrites a line, it becomes a new fact.
+
+lrdmem never writes a bot home: the bot's tool owns it (Orca puts back a line removed any other way). Files are opened
+read-only without following symlinks; symlinks, non-regular files, files over 256 KiB, more than 500 topic files or
+2000 lines are skipped, and text that looks like a secret, also once a frontmatter escape is decoded, is withheld.
+`lrdmem bots` and `lint` report each skip by location, never the value.
+
+A session started in a bot home gets the `_global/` and `<env>/_global/` indexes and a note that the bot's own memory
+is loaded by its tool. Other hook events do nothing there. `learn --scope env` (or `experience add --scope env`)
+records in `<env>/_global/`; `--scope repo` is refused, since a bot home is not a repository. When the session's
+folder is an opted-in checkout, the repository wins.
+
+### Teaching a bot
+
+Bots have one job each, so most shared memories don't belong in them. Ask your agent to teach a bot and it runs
+`lrdmem bots <name> --teach`, which prints the bot's role (its `SOUL.md`), what it already knows, the active memories
+of its environment and `_global/`, earlier teachings, and the steps. The agent keeps the few the role needs and
+rewrites each as one dated line with its ref. You approve the batch before anything is sent. An
+Orca bot gets it as a message in its chat (`orca agent send` or `orca orchestration send`) and records it in its own
+memory; for OpenClaw the agent gives you the text to paste. The agent then records an `execution` experience in the
+environment, run from the bot's home, so the next teaching skips what was already sent. lrdmem itself calls no LLM:
+the agent following the skill is the one that judges.
 
 ## Migrating from bin/memory
 

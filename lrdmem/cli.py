@@ -372,11 +372,17 @@ def _csv(values: list[str] | None) -> list[str]:
 
 def _bots(store: Store, g: Graph, args) -> int:
     found = bots.discover()
+    if args.teach and not args.name:
+        print("lrdmem bots --teach: name the bot to teach", file=sys.stderr)
+        return 2
     if args.name:
         bot = next((b for b in found if b.name == args.name), None)
         if not bot:
             print(printable(f"no bot named '{args.name}'; run `lrdmem bots` to list them"), file=sys.stderr)
             return 1
+        if args.teach:
+            _out(bots.teach_brief(store, bot))
+            return 0
         r = bots.read(bot, store)
         if args.json:
             _out(json.dumps({"memories": [{"ref": m.ref, "description": m.description} for m in r.memories],
@@ -401,10 +407,11 @@ def _bots(store: Store, g: Graph, args) -> int:
     if not rows:
         _out("no bots found; add a bot root with `lrdmem config bots PATH ENV`")
         return 0
-    width = max(len(r["name"]) for r in rows)
-    _out(f"{'bot':<{width}}  format    env  memories  experiences  problems")
+    width, env_width = max(len(r["name"]) for r in rows), max(3, *(len(r["env"]) for r in rows))
+    _out(f"{'bot':<{width}}  format    {'env':<{env_width}}  memories  experiences  problems")
     for r in rows:
-        _out(f"{r['name']:<{width}}  {r['format']:<8}  {r['env']}  {r['memories']}  {r['experiences']}  {r['problems']}")
+        _out(f"{r['name']:<{width}}  {r['format']:<8}  {r['env']:<{env_width}}  {r['memories']:<8}  "
+             f"{r['experiences']:<11}  {r['problems']}")
     return 0
 
 
@@ -813,6 +820,8 @@ def _main(argv: list[str] | None) -> int:
     p.set_defaults(fn=_bots)
     p.add_argument("name", nargs="?", help="a bot's folder name, to list its memories, experiences and problems")
     p.add_argument("--json", action="store_true")
+    p.add_argument("--teach", action="store_true",
+                   help="print what an agent needs to teach the bot shared memories: role, knowledge, candidates, steps")
     p = sub.add_parser("enroll", help="register this repository in the store (without --env: list the environments)")
     p.add_argument("--env")
     p.set_defaults(fn=_enroll)

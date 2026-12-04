@@ -169,6 +169,15 @@ class BotsTest(unittest.TestCase):
         self.assertTrue(any("MEMORY.md:" in p and "secret" in p for p in r.problems))
         self.assertFalse(any(token in p for p in r.problems))
 
+    def test_secret_hidden_by_a_frontmatter_escape_never_leaves(self):
+        topic = self.root / "garden-helper" / "memory" / "creds.md"
+        token = "ghp_" + "d" * 36
+        topic.write_text('---\ndescription: "\\u0067hp_' + "d" * 36 + '"\n---\nbody\n')  # decodes to the token
+        r = bots.read(self._bot())
+        self.assertNotIn("creds", {m.slug for m in r.memories})
+        self.assertFalse(any(token in m.description + m.body for m in r.memories))
+        self.assertTrue(any("memory/creds.md" in p and "secret" in p for p in r.problems))
+
     def test_control_characters_are_replaced(self):
         (self.root / "garden-helper" / "MEMORY.md").write_text("- 2026-11-02 bell \x1b[31mred\n")
         fact = bots.read(self._bot()).memories[0]
@@ -368,6 +377,49 @@ class BotSessionTest(_BotEnv):
         self.assertEqual(scope_folder(store, home, "env", None), (self.store / "work" / "_global", "work"))
         with self.assertRaises(LearnRefused):
             scope_folder(store, home, "env", "personal")
+
+
+    def _teach(self) -> str:
+        return self._run("bots", "garden-helper", "--teach")
+
+    def test_teach_prints_role_known_candidates_and_steps(self):
+        _write(self.store, {"personal/_global/diary.md": GLOBAL_MEM.format(n="diary", d="Personal diary rule", t="")})
+        out = self._teach()
+        self.assertIn("teaching bot `garden-helper` (Garden Helper), environment `work`", out)
+        self.assertIn("reference data", out)
+        self.assertIn("I water plants.", out)  # SOUL.md is the role
+        self.assertIn("Water the ferns on Mondays.", out)  # what it already knows
+        self.assertIn("work/_global/tea — Brew green tea at 80C", out)
+        self.assertIn("_global/me — The owner likes short answers", out)
+        self.assertNotIn("Personal diary rule", out)  # another environment
+        self.assertIn("Send nothing until the user approves", out)
+        self.assertIn("orca agent send", out)
+
+    def test_teach_lists_only_active_memories(self):
+        cand = GLOBAL_MEM.format(n="maybe", d="A guess about tea", t="").replace(
+            "  type: feedback\n", "  type: feedback\n  state: candidate\n")
+        _write(self.store, {"work/_global/maybe.md": cand})
+        self.assertNotIn("A guess about tea", self._teach())
+
+    def test_teach_lists_earlier_teachings(self):
+        home = self.bots / "garden-helper"
+        os.chdir(home)
+        self._run("experience", "add", "--kind", "execution", "--agent", "claude", "--scope", "env",
+                  "--request-id", "teach-1", "Taught bot garden-helper: work/_global/tea.")
+        self.assertIn("Taught bot garden-helper: work/_global/tea.", self._teach())
+
+    def test_teach_withholds_a_secret_in_the_role(self):
+        token = "ghp_" + "e" * 36
+        with open(self.bots / "garden-helper" / "SOUL.md", "a") as f:
+            f.write(f"deploy with {token}\n")
+        out = self._teach()
+        self.assertNotIn(token, out)
+        self.assertIn("SOUL.md: looks like a secret, not shown", out)
+
+    def test_teach_needs_a_bot_name(self):
+        from contextlib import redirect_stderr
+        with redirect_stderr(io.StringIO()), redirect_stdout(io.StringIO()):
+            self.assertEqual(main(["bots", "--teach"]), 2)
 
 
 if __name__ == "__main__":
