@@ -100,10 +100,6 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual(shown["store"], str(Path("rel/dir").resolve()))
         self.assertEqual((shown["device"], shown["autopush"]), ("box", {"*": True, "work": False}))
 
-
-if __name__ == "__main__":
-    unittest.main()
-
     def test_enroll_maps_a_checkout_group_to_an_environment(self):
         out = io.StringIO()
         group = self.tmp / "checkouts"
@@ -115,3 +111,35 @@ if __name__ == "__main__":
 
     def test_enroll_defaults_to_no_mapping(self):
         self.assertEqual(config.load()["enroll"], {})
+
+    def test_bots_maps_a_bot_root_to_an_environment_and_removes_it(self):
+        self.assertEqual(config.load()["bots"], {})
+        root = self.tmp / "bots"
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(main(["config", "bots", str(root), "work"]), 0)
+            self.assertEqual(config.load()["bots"], {str(root.resolve()): "work"})
+            self.assertEqual(main(["config", "bots", str(root), "--remove"]), 0)
+        self.assertEqual(config.load()["bots"], {})
+
+    def test_bots_needs_an_env_unless_removing(self):
+        from contextlib import redirect_stderr
+        with redirect_stderr(io.StringIO()), redirect_stdout(io.StringIO()):
+            self.assertEqual(main(["config", "bots", str(self.tmp)]), 2)
+        self.assertEqual(config.load()["bots"], {})
+
+    def test_bots_non_dict_is_reset(self):
+        self.path.parent.mkdir()
+        self.path.write_text('{"bots": [1]}')
+        self.assertEqual(config.load()["bots"], {})
+
+    def test_longest_prefix_matches_whole_segments(self):
+        a, b = self.tmp / "bots", self.tmp / "bots" / "one"
+        mapping = {str(a): "work", str(b): "personal", str(self.tmp / "bo"): "x"}
+        self.assertEqual(config.longest_prefix(mapping, b / "memory"), (b.resolve(), "personal"))
+        self.assertEqual(config.longest_prefix(mapping, a / "two"), (a.resolve(), "work"))
+        self.assertEqual(config.longest_prefix(mapping, a), (a.resolve(), "work"))
+        self.assertIsNone(config.longest_prefix(mapping, self.tmp / "botsx"))
+
+
+if __name__ == "__main__":
+    unittest.main()

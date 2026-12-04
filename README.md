@@ -403,7 +403,7 @@ options of any command.
 
 | Group | Command | What it does |
 |---|---|---|
-| Setup | `enroll` · `config set` · `config autopush` · `config enroll` · `config show` | point at the store, name the device, turn autopush on or off, enrol repositories by path |
+| Setup | `enroll` · `config set` · `config autopush` · `config enroll` · `config bots` · `config show` | point at the store, name the device, turn autopush on or off, enrol repositories by path, read bot homes |
 | | `install` | wire hooks and the skill into Claude Code, Codex or OpenCode |
 | Record | `learn` | a correction from the user, active right away |
 | | `learn-pr` | review comments from a GitHub PR |
@@ -413,6 +413,7 @@ options of any command.
 | Look up | `recall` · `associate` · `for` | what applies to a task, file or command, and why |
 | | `list` | the memories that apply here, an environment's, or all, with type, state and confidence |
 | | `find` · `show` · `why` | search, read a memory, see its history |
+| | `bots` | the bots read from this device's bot roots, and what each one remembers |
 | | `hot` · `usage` · `digest` · `migrate` · `mcp` · `update` · `stale` · `graph` · `lint` | repeated lessons, what hooks injected, dead paths, the map, store checks |
 | Lifecycle | `consolidate` | promote, contest, merge, and decide queued judgments |
 | | `revert` | undo one recorded change |
@@ -439,6 +440,23 @@ an empty `MEMORY.md`) the first time a hook or a write command (`learn`, `learn-
 refused as "not opted in". The longest matching `PATH` wins and only whole path segments match. `ENV` must already
 exist in the store, otherwise nothing is created. Reads (`list`, `recall`, `find`) never create folders. Stored per
 device in the config as `enroll`.
+
+#### `lrdmem config bots`
+
+`lrdmem config bots PATH ENV`: read the bot homes under `PATH` (each subfolder that is one), or the bot home at `PATH`,
+as part of `ENV`. Orca homes (`bot.json` and `MEMORY.md`, as in `~/.orca/bots/<bot>/`) and OpenClaw workspaces
+(`SOUL.md` and `MEMORY.md`, no `bot.json`) are recognised. The longest matching `PATH` sets a bot's environment, so
+one bot under a root can belong elsewhere. lrdmem only reads a bot home, never writes it: each `MEMORY.md` line, each
+`memory/<topic>.md` and an OpenClaw `USER.md` show up as memories in `find`, `list` and the MCP server, and the Orca
+journal and OpenClaw daily logs as experiences, all with `bot:<env>/<bot>/...` refs that only that environment sees.
+Symlinks, files over 256 KiB and text that looks like a secret are skipped and reported by `lint` and `lrdmem bots`.
+A session started in a bot home gets the `_global/` and `<env>/_global/` indexes, not the bot's own memory, which
+the bot's tool already loads; `learn --scope env` there records in `<env>/_global/`. Stored per device in the config
+as `bots`.
+
+| Option | What it does |
+|---|---|
+| `--remove` | stop reading `PATH` (no `ENV` needed) |
 
 #### `lrdmem enroll`
 
@@ -555,6 +573,16 @@ with a text, file or command, with their signals. Agents run it before proposing
 `lrdmem for [FILE] [--command C] [--session ID] [--env ENV]`: prints exactly what a hook injects for a file or
 command. With `--session`, memories already injected in that session are skipped, as hooks do.
 
+#### `lrdmem bots`
+
+`lrdmem bots [NAME]`: one row per bot found under the configured bot roots (see `config bots`): folder name, format,
+environment, and how many memories, experiences and problems it yields. With `NAME` it lists that bot's memories and
+experiences by ref, then its problems. Read-only.
+
+| Option | What it does |
+|---|---|
+| `--json` | the rows (name, title, format, env, home, counts), or for `NAME` its memories, experiences and problems |
+
 #### `lrdmem list`
 
 Lists memories grouped by folder, each with its type, state, confidence (a dash when it has no evidence yet) and
@@ -567,7 +595,7 @@ and the repo's folder; elsewhere it shows the whole store.
 | `--all` | every memory in the store |
 | `--types T,T` | only these memory types |
 | `--states S,S` | only these states, or `all` (default: candidate, active, contested) |
-| `--json` | one object per memory: ref, folder, slug, type, state, confidence, description, triggers |
+| `--json` | one object per memory: ref, folder, slug, type, state, confidence, description, triggers; a bot's memory also has `bot` |
 
 ```bash
 lrdmem list                        # what applies to this repo

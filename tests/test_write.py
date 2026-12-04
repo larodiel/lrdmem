@@ -337,9 +337,10 @@ class WriteFixRound1Test(unittest.TestCase):
         """Every file-writing call in lrdmem/ sits in write.py, store.ensure_format or a known non-store writer."""
         allowed = {("store.py", "ensure_format"), ("config.py", "save"), ("session.py", "save"),
                    ("install.py", "_write"), ("cli.py", "_graph"), ("cli.py", "_visualize"), ("hooks/claude.py", "link_claude_memory"),
-                   ("consolidate.py", "lock"), ("usage.py", "record")}
+                   ("consolidate.py", "lock"), ("usage.py", "record"), ("bots.py", "_open")}
         # device config, session state, harness configs, graph --output, visualize's page, Claude's auto-memory link,
-        # the consolidation lock in the private state dir, the device-local recall log: not store content
+        # the consolidation lock in the private state dir, the device-local recall log: not store content;
+        # bots._open is os.open with O_RDONLY (test_bots checks it stays read-only)
         pkg = Path(__file__).parent.parent / "lrdmem"
         found = set()
         for path in sorted(pkg.rglob("*.py")):

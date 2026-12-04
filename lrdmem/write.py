@@ -88,11 +88,7 @@ def resolve_or_enroll(store: Store, cwd: Path, env: str | None = None,
     if not checkout:
         return None
     mapping = config.load()["enroll"] if enroll is None else enroll
-    best = None
-    for prefix, target_env in mapping.items():
-        group = Path(prefix).resolve()
-        if group in checkout.resolve().parents and (best is None or len(group.parts) > len(best[0].parts)):
-            best = (group, target_env)
+    best = config.longest_prefix(mapping, checkout.parent)
     if not best or best[1] not in store.environments() or (env and env != best[1]):
         return None
     try:

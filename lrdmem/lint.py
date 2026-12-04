@@ -380,4 +380,8 @@ def lint(store: Store, env: str | None = None, git_checks: bool = False) -> list
                 problems.append(f"{where}: looks like it holds a credential")
             if git_checks and path.parent.name == "experiences" and _edited(store, path, tops):
                 problems.append(f"{where}: experience changed since its first commit (experiences are immutable)")
+    from lrdmem import bots  # bots imports this module
+    for bot in bots.discover():
+        if env in (None, bot.env):
+            problems += [f"bot:{bot.name}: {p}" for p in bots.read(bot, store).problems]
     return problems

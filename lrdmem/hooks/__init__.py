@@ -5,7 +5,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from lrdmem import config, consolidate, experience, revision, usage, write
+from lrdmem import bots, config, consolidate, experience, revision, usage, write
 from lrdmem.model import Evidence, today_utc
 from lrdmem.checks import CheckResult, pending, problem, run_checks
 from lrdmem.lint import INDEX_LINE, lint, printable
@@ -55,7 +55,8 @@ class _Scope:
     store: Store
     cfg: dict
     env: str
-    repo: str
+    repo: str | None  # None in a bot home
+    bot: str | None = None
 
 
 def repo_path(cwd: Path, path: str | None) -> str | None:
@@ -92,7 +93,13 @@ def _scope(inp: HookInput) -> _Scope | None:
     """The opted-in repo for this event, or None; AmbiguousRepo and a missing store raise (handled by the caller)."""
     store = Store(store_root())
     found = write.resolve_or_enroll(store, inp.cwd)
-    return _Scope(store, config.load(), *found) if found else None
+    if found:
+        return _Scope(store, config.load(), *found)
+    if inp.event != "session-start":  # a bot home has no paths or obligations to act on
+        return None
+    cfg = config.load()
+    bot = bots.home_bot(cfg, inp.cwd)
+    return _Scope(store, cfg, bot.env, None, bot.name) if bot and bot.env in store.environments() else None
 
 
 def _failures(r: CheckResult) -> str:
@@ -157,13 +164,19 @@ def _session_start(inp: HookInput, s: _Scope) -> HookOutput:
             except Exception:
                 pass  # offline or broken remote: still give the agent its context
     root = s.store.root
-    parts = [f"lrdmem: repository `{s.repo}`, environment `{s.env}`. These are the indexes only; open a memory "
+    where = f"bot `{s.bot}`" if s.bot else f"repository `{s.repo}`"
+    parts = [f"lrdmem: {where}, environment `{s.env}`. These are the indexes only; open a memory "
              "file when its line is relevant to the task, and skip memories scoped to other repositories. "
              f"Paths are relative to {root}/. List them with `lrdmem list`, search with `lrdmem find TERM`; "
              f"record corrections with `lrdmem learn --help`. {CAVEAT}"]
+    if s.bot:
+        parts.append("This bot's own memory is loaded by the bot's tool and is not repeated here; record what holds "
+                     "for the whole environment with `lrdmem learn --scope env`.")
     scoped = {m.path: strs(m.triggers.get("repos")) for m in s.store.memories()}
     listed = hidden_total = 0
-    for folder in s.store.scope_for(s.env, s.repo):
+    root_folders = [s.store.root / "_global", s.store.root / s.env / "_global"]
+    folders = s.store.scope_for(s.env, s.repo) if s.repo else root_folders
+    for folder in folders:
         body, hidden = _index(folder, s.repo, scoped)
         listed += sum(1 for l in body.splitlines() if INDEX_LINE.match(l))
         hidden_total += hidden
@@ -289,7 +302,7 @@ def dispatch(phase: str, agent: str, stdin: str) -> str:
         if agent == "claude" and inp.event == "session-start":
             try:
                 s = _scope(inp)
-                if s:
+                if s and s.repo:
                     claude.link_claude_memory(inp.cwd, s.store.root / s.env / s.repo)
             except Exception:
                 pass  # a failed link must not cost the session its context

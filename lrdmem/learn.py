@@ -8,7 +8,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from lrdmem import write
+from lrdmem import bots, write
 from lrdmem.frontmatter import parse
 from lrdmem.lint import KINDS, SOURCES, TICKET, _is_date, has_secret
 from lrdmem.model import today_utc, v01_memory_type
@@ -60,6 +60,11 @@ def scope_folder(store: Store, cwd: Path, scope: str, env: str | None) -> tuple[
     except AmbiguousRepo as e:
         raise LearnRefused(str(e)) from None
     if not found:
+        bot = bots.home_bot(None, cwd)
+        if bot and bot.env in store.environments() and env in (None, bot.env):
+            if scope == "repo":
+                raise LearnRefused(f"a bot home is not a repository; use --scope env (environment {bot.env})")
+            return store.root / bot.env / "_global", bot.env
         raise LearnRefused("this repository is not registered in the store; ask the user, then run `lrdmem enroll --env ENV` "
                            "(or use scope global)")
     e, repo = found

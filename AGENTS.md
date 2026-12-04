@@ -46,6 +46,7 @@ actionlint .github/workflows/*.yml                       # after editing workflo
 | `update.py` | `lrdmem update`: upgrade through uv/pipx with fixed argv; `--check` reads the version from PyPI, validated as `N.N.N` |
 | `mcp.py` | read-only MCP server over stdio: fixed, validated calls of the CLI, no write tool |
 | `checks.py`, `config.py` | obligation approval (hash allowlist) and execution; device config |
+| `bots.py` | bot homes (Orca, OpenClaw) read in place: detection, adapters, `bot:` refs, defensive reads |
 | `sync.py` | git pull/commit/push per environment repo |
 | `hooks/` | harness-neutral `handle()` + `claude`, `codex`, `opencode` adapters and the OpenCode JS plugin |
 | `install.py` | merging hooks into harness configs, installing the skill |
@@ -103,6 +104,8 @@ Changes must keep all of these true. A change that weakens one needs an explicit
    in the store, and a failure to write it never reaches the agent.
 10. The only network call that is not git is `lrdmem update`, run by the user: one fixed PyPI URL, a timeout, a size cap,
     a version accepted only as `N.N.N`; the installer runs with fixed argv and no shell. No hook ever calls it.
+11. lrdmem never opens a file in a bot home for writing and never follows a symlink reading one; bot text passes
+    through `printable()`, text that looks like a secret is withheld, and `bot:` refs never resolve in the store.
 
 ## Installing lrdmem for a user
 

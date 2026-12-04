@@ -9,7 +9,7 @@ import tempfile
 import webbrowser
 from pathlib import Path
 
-from lrdmem import __version__, checks, config, consolidate, digest, evidence, experience, mcp, migrate, propose, recall, revision, update, usage, write
+from lrdmem import __version__, bots, checks, config, consolidate, digest, evidence, experience, mcp, migrate, propose, recall, revision, update, usage, write
 from lrdmem.export import to_dot, to_html, to_json
 from lrdmem.graph import AmbiguousSlug, Graph
 from lrdmem.hooks import HookInput, dispatch, handle
@@ -51,6 +51,12 @@ def _find(store: Store, g: Graph, args) -> int:
                 _out(f"  related: {', '.join(rel)}")
         else:
             _out(f"context {_rel(store, item)} — {_first(item)}")
+    for item in bots.find(store, args.term, args.env):
+        label = f"{item.ref} [bot:{item.bot}]"
+        if isinstance(item, Memory):
+            _out(f"{item.kind} {label} — {item.description}")
+        else:
+            _out(f"context {label} — {_first(item)}")
     return 0
 
 
@@ -78,6 +84,12 @@ def _list(store: Store, g: Graph, args) -> int:
         rows.append({"ref": ref, "folder": ref.rpartition("/")[0], "slug": m.slug, "type": m.memory_type,
                      "state": m.state, "confidence": round(evidence.confidence(store, ev, index), 2) if ev else None,
                      "description": m.description, "triggers": m.triggers})
+    bot_env = None if args.all else args.env or (scope[0] if scope else None)
+    for m in bots.nodes(store, env=bot_env).memories:
+        if (allowed is None or m.state in allowed) and (not types or m.memory_type in types):
+            rows.append({"ref": m.ref, "folder": m.ref.rpartition("/")[0], "slug": m.slug, "type": m.memory_type,
+                         "state": m.state, "confidence": None, "description": m.description, "triggers": {},
+                         "bot": m.bot})
     if args.json:
         _out(json.dumps(rows, indent=2))
         return 0
@@ -358,6 +370,44 @@ def _csv(values: list[str] | None) -> list[str]:
     return [v.strip() for value in values or [] for v in value.split(",") if v.strip()]
 
 
+def _bots(store: Store, g: Graph, args) -> int:
+    found = bots.discover()
+    if args.name:
+        bot = next((b for b in found if b.name == args.name), None)
+        if not bot:
+            print(printable(f"no bot named '{args.name}'; run `lrdmem bots` to list them"), file=sys.stderr)
+            return 1
+        r = bots.read(bot, store)
+        if args.json:
+            _out(json.dumps({"memories": [{"ref": m.ref, "description": m.description} for m in r.memories],
+                             "experiences": [{"ref": e.ref, "date": e.date, "kind": e.kind} for e in r.experiences],
+                             "problems": r.problems}, indent=2))
+            return 0
+        for m in r.memories:
+            _out(f"{m.ref} — {m.description}")
+        for e in r.experiences:
+            _out(f"{e.ref} — {_first(e)}")
+        for problem in r.problems:
+            _out(f"problem: {problem}")
+        return 0
+    rows = []
+    for b in found:
+        r = bots.read(b, store)
+        rows.append({"name": b.name, "title": b.title, "format": b.format, "env": b.env, "home": str(b.home),
+                     "memories": len(r.memories), "experiences": len(r.experiences), "problems": len(r.problems)})
+    if args.json:
+        _out(json.dumps(rows, indent=2))
+        return 0
+    if not rows:
+        _out("no bots found; add a bot root with `lrdmem config bots PATH ENV`")
+        return 0
+    width = max(len(r["name"]) for r in rows)
+    _out(f"{'bot':<{width}}  format    env  memories  experiences  problems")
+    for r in rows:
+        _out(f"{r['name']:<{width}}  {r['format']:<8}  {r['env']}  {r['memories']}  {r['experiences']}  {r['problems']}")
+    return 0
+
+
 def _enroll(store: Store, g: Graph, args) -> int:
     if not args.env:
         _out("environments: " + (", ".join(store.environments()) or "none"))
@@ -546,6 +596,15 @@ def _config(args) -> int:
         cfg["autopush"][args.env or "*"] = args.state == "on"
     elif args.action == "enroll":
         cfg["enroll"][str(Path(args.path).resolve())] = args.env
+    elif args.action == "bots":
+        key = str(Path(args.path).resolve())
+        if args.remove:
+            cfg["bots"].pop(key, None)
+        elif not args.env:
+            print("lrdmem config bots: give ENV, or --remove", file=sys.stderr)
+            return 2
+        else:
+            cfg["bots"][key] = args.env
     if args.action == "show":
         _out(json.dumps(cfg, indent=2))
     else:
@@ -750,6 +809,10 @@ def _main(argv: list[str] | None) -> int:
     p.add_argument("--command")
     p.add_argument("--session")
     p.add_argument("--env")
+    p = sub.add_parser("bots", help="list the bots read from this device's bot roots, or one bot's memories")
+    p.set_defaults(fn=_bots)
+    p.add_argument("name", nargs="?", help="a bot's folder name, to list its memories, experiences and problems")
+    p.add_argument("--json", action="store_true")
     p = sub.add_parser("enroll", help="register this repository in the store (without --env: list the environments)")
     p.add_argument("--env")
     p.set_defaults(fn=_enroll)
@@ -815,6 +878,10 @@ def _main(argv: list[str] | None) -> int:
     q = csub.add_parser("enroll", help="create a repo's folder in an environment on first use, for checkouts under PATH")
     q.add_argument("path")
     q.add_argument("env")
+    q = csub.add_parser("bots", help="read the bot homes under PATH (or the bot home at PATH) as part of ENV")
+    q.add_argument("path")
+    q.add_argument("env", nargs="?")
+    q.add_argument("--remove", action="store_true", help="stop reading PATH")
     csub.add_parser("show", help="print the configuration as JSON")
     p = sub.add_parser("allow", help="approve a memory's check command to run on this device. "
                                      "Only approve commands you have read.")

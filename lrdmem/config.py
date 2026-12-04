@@ -1,4 +1,5 @@
-"""Per-device configuration: store path, device name, autopush flags, the check allowlist and the enroll map."""
+"""Per-device configuration: store path, device name, autopush flags, the check allowlist, the enroll map and the
+bot sources."""
 
 import json
 import os
@@ -19,7 +20,7 @@ def _path() -> Path:
 
 def load() -> dict:
     """The config with defaults filled in; a missing or corrupt file yields the defaults (and save() then refuses)."""
-    cfg = {"store": None, "device": socket.gethostname(), "autopush": {}, "allow": {}, "enroll": {}}
+    cfg = {"store": None, "device": socket.gethostname(), "autopush": {}, "allow": {}, "enroll": {}, "bots": {}}
     path = _path()
     _corrupt.discard(path)
     try:
@@ -32,7 +33,7 @@ def load() -> dict:
         _corrupt.add(path)
         return cfg
     cfg.update(data)
-    for key in ("autopush", "allow", "enroll"):
+    for key in ("autopush", "allow", "enroll", "bots"):
         if not isinstance(cfg[key], dict):
             cfg[key] = {}
     if not isinstance(cfg["store"], str):
@@ -63,3 +64,15 @@ def save(cfg: dict) -> None:
     finally:
         if os.path.exists(tmp):
             os.unlink(tmp)
+
+
+def longest_prefix(mapping: dict[str, str], path: Path) -> tuple[Path, str] | None:
+    """(prefix, value) of the mapping key that holds `path` (resolved) as itself or a descendant, longest first;
+    None when no key does. Only whole path segments match."""
+    target = Path(path).resolve()
+    best = None
+    for prefix, value in mapping.items():
+        group = Path(prefix).resolve()
+        if (group == target or group in target.parents) and (best is None or len(group.parts) > len(best[0].parts)):
+            best = (group, value)
+    return best
