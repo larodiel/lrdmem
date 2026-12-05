@@ -351,8 +351,11 @@ def teach_brief(store: Store, bot: Bot) -> str:
     prefix = f"Taught bot {bot.name}:"
     earlier = sorted((e for e in store.experiences() if e.env == bot.env and e.body.strip().startswith(prefix)),
                      key=lambda e: e.date)
+    role = (role or "")[:ROLE_CHARS].strip()
+    # Quoted, so a heading in SOUL.md cannot pass for a section of the brief; the steps come before any bot text.
+    role = "\n".join(f"> {line}" for line in role.splitlines()) or "(no SOUL.md to read: ask the user)"
     parts = [f"lrdmem: teaching bot `{bot.name}` ({bot.title}), environment `{bot.env}`, home {bot.home}. {CAVEAT}",
-             "## Its role (SOUL.md)\n" + ((role or "")[:ROLE_CHARS].strip() or "(no SOUL.md to read: ask the user)")]
+             "## Steps\n" + TEACH_STEPS, "## Its role (SOUL.md)\n" + role]
     parts += problems
     knows = "\n".join(f"- {m.description}" for m in known.memories)
     parts.append("## What it already knows\n" + (knows or "(nothing)"))
@@ -361,5 +364,4 @@ def teach_brief(store: Store, bot: Bot) -> str:
     if earlier:
         parts.append("## Taught before\n" + "\n".join(f"- {printable(e.body.strip().splitlines()[0])}"
                                                        for e in earlier))
-    parts.append("## Steps\n" + TEACH_STEPS)
     return "\n\n".join(parts)

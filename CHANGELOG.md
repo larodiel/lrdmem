@@ -33,6 +33,8 @@ versions follow [Semantic Versioning](https://semver.org/). Releases before 0.3.
 - lrdmem never writes a bot home. Files there are opened read-only, without following symlinks and without blocking
   on a FIFO; symlinks, non-regular files and files over 256 KiB are skipped. Text that looks like a secret, also
   once a frontmatter escape is decoded, is withheld and reported by location only.
+- The teaching brief puts its steps before any bot text and quotes the role line by line, so `SOUL.md` cannot
+  pass a heading of its own off as part of the brief.
 
 ### Fixed
 
