@@ -165,7 +165,8 @@ All three run the same handlers through `lrdmem hook <phase> --agent claude|code
 `~/.claude/skills/lrdmem/`, Codex `~/.agents/skills/lrdmem/`, OpenCode `~/.config/opencode/skills/lrdmem/`). It backs
 up every file it edits, keeps every hook it didn't write, and edits symlinked configs through the link. OpenCode also
 reads the Claude and `~/.agents` skill folders, so after installing for several agents it may list the lrdmem skill
-twice; that is harmless.
+twice; that is harmless. For Claude Code, `CLAUDE_CONFIG_DIR` (absolute) replaces `~/.claude`, for `install` and for
+the hooks' auto-memory link alike.
 
 ## Measuring and tending the store
 
@@ -211,7 +212,9 @@ read-only without following symlinks; symlinks, non-regular files, files over 25
 `lrdmem bots` and `lint` report each skip by location, never the value.
 
 A session started in a bot home gets the `_global/` and `<env>/_global/` indexes and a note that the bot's own memory
-is loaded by its tool. Other hook events do nothing there. `learn --scope env` (or `experience add --scope env`)
+is loaded by its tool. Other hook events do nothing there. Orca runs its bots under their own Claude profile
+(`~/Library/Application Support/Orca/claude-profiles/<id>/home`), which does not share `~/.claude`: install the hooks
+there with `CLAUDE_CONFIG_DIR=<that path> lrdmem install --agent claude`. `learn --scope env` (or `experience add --scope env`)
 records in `<env>/_global/`; `--scope repo` is refused, since a bot home is not a repository. When the session's
 folder is an opted-in checkout, the repository wins.
 

@@ -194,6 +194,9 @@ agent, never both: both would run every hook twice.
 
 Before `lrdmem install`, run it with `--dry-run`, show the user the planned changes and wait for their yes. It backs
 up every file it edits (`<file>.bak-<date>`). If the dry run says it will remove an existing hook, say which one.
+If the user runs Orca bots, ask whether to install for the bots' Claude profile too: Orca runs them under
+`~/Library/Application Support/Orca/claude-profiles/<id>/home`, which does not share `~/.claude`. Install there with
+`CLAUDE_CONFIG_DIR=<that path> lrdmem install --agent claude` (dry run first, as above).
 
 ### 6. Verify
 

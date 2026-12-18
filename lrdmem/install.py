@@ -25,7 +25,7 @@ _EVENTS = {
               ("PreToolUse", "apply_patch|Bash", "pre-tool"), ("PostToolUse", "apply_patch", "post-tool"),
               ("UserPromptSubmit", None, "prompt"), ("Stop", None, "stop")],
 }
-_HOOKS_FILE = {"claude": ".claude/settings.json", "codex": ".codex/hooks.json"}
+_HOOKS_FILE = {"claude": ".claude/settings.json", "codex": ".codex/hooks.json"}  # claude: under claude_dir if set
 # ~/.codex/skills is deprecated in codex-rs (host_roots.rs); ~/.agents/skills is the user root.
 _SKILL_DIR = {"claude": ".claude/skills/lrdmem", "codex": ".agents/skills/lrdmem",
               "opencode": ".config/opencode/skills/lrdmem"}
@@ -148,19 +148,26 @@ def _write(path: Path, content: bytes, backup: bool) -> None:
         raise
 
 
-def install(agent: str, home: Path, dry_run: bool = False) -> list[str]:
+def install(agent: str, home: Path, dry_run: bool = False, claude_dir: str | None = None) -> list[str]:
     """Install lrdmem's hooks (or plugin) and skill for agent under home; return the changes made or planned.
 
     Replaces earlier lrdmem hooks and any `bin/memory context` hook, leaves every other entry alone, and
     returns [] when everything is already in place. Raises InstallError, before writing anything, when an
-    existing config file cannot be parsed.
+    existing config file cannot be parsed. claude_dir ($CLAUDE_CONFIG_DIR, such as an Orca profile's home)
+    replaces ~/.claude for the claude agent and must be absolute.
     """
     if agent not in AGENTS:
         raise InstallError(f"unknown agent '{agent}' (use {', '.join(AGENTS)})")
+    hooks_file, skill_dir = home / _HOOKS_FILE.get(agent, ""), home / _SKILL_DIR[agent]
+    if agent == "claude" and claude_dir:
+        base = Path(claude_dir).expanduser()
+        if not base.is_absolute():
+            raise InstallError(f"CLAUDE_CONFIG_DIR must be an absolute path, not '{claude_dir}'; nothing changed")
+        hooks_file, skill_dir = base / "settings.json", base / "skills" / "lrdmem"
     command = shlex.quote(_bin())
     plan: list[tuple[Path, bytes, bool, list[str]]] = []  # (target, content, back up first, change notes)
     if agent in _HOOKS_FILE:
-        path = _target(home / _HOOKS_FILE[agent])  # a symlinked config is edited through its target
+        path = _target(hooks_file)  # a symlinked config is edited through its target
         content, notes = _hooks_plan(agent, path, command)
         if content is not None:
             plan.append((path, content, True, notes or [f"{path}: rewrite"]))
@@ -170,7 +177,7 @@ def install(agent: str, home: Path, dry_run: bool = False) -> list[str]:
             raise InstallError(f"{_PLUGIN} lacks `{_BIN_MARKER}`; this lrdmem build is broken")
         plugin = plugin.replace(_BIN_MARKER, f"process.env.LRDMEM_BIN || {json.dumps(_bin())}")
         plan.append((_target(home / ".config/opencode/plugins/lrdmem.js"), plugin.encode(), False, []))
-    skill = _target(home / _SKILL_DIR[agent] / "SKILL.md")
+    skill = _target(skill_dir / "SKILL.md")
     foreign = skill.is_file() and not _lrdmem_skill(skill)  # someone else's SKILL.md: keep a backup
     plan.append((skill, _SKILL.read_bytes(), foreign, [f"write {skill}" + (" (backing up the existing file)"
                                                                           if foreign else "")]))

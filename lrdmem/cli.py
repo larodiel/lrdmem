@@ -692,7 +692,7 @@ def _sync(store: Store, g: Graph, args) -> int:
 
 def _install(args) -> int:
     try:
-        changes = install(args.agent, Path.home(), args.dry_run)
+        changes = install(args.agent, Path.home(), args.dry_run, os.environ.get("CLAUDE_CONFIG_DIR"))
     except InstallError as e:
         print(printable(str(e)), file=sys.stderr)
         return 1

@@ -22,6 +22,8 @@ versions follow [Semantic Versioning](https://semver.org/). Releases before 0.3.
     `--json` for scripts. `lint` reports bot problems by location.
   - A session started in a bot home gets the `_global/` and `<env>/_global/` indexes, not the bot's own memory,
     which its tool already loads. `learn` and `experience add` there take `--scope env`; `--scope repo` is refused.
+  - `lrdmem install --agent claude` honours `CLAUDE_CONFIG_DIR` in place of `~/.claude`, so the Claude profile Orca
+    runs its bots under gets the hooks and the skill; the hooks link auto-memory under the same directory.
 - Teaching a bot: `lrdmem bots NAME --teach` prints the brief an agent follows, and the skill points to it when you
   ask your agent to teach a bot. The brief holds the bot's role from `SOUL.md`, what it already knows, the active
   memories of its environment and `_global/`, earlier teachings and the steps. The agent picks the few the role

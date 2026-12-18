@@ -155,6 +155,32 @@ class ClaudeInstallTest(_Home):
         data = json.loads((self.home / ".claude/settings.json").read_text())
         self.assertEqual(list(data["hooks"]), ["SessionStart", "PreToolUse", "PostToolUse", "UserPromptSubmit", "Stop"])
 
+    def test_claude_config_dir_replaces_dot_claude(self):
+        profile = self.home / "profiles" / "bots" / "home"
+        install("claude", self.home, claude_dir=str(profile))
+        data = json.loads((profile / "settings.json").read_text())
+        self.assertIn("SessionStart", data["hooks"])
+        self.assertTrue((profile / "skills/lrdmem/SKILL.md").is_file())
+        self.assertFalse((self.home / ".claude").exists())
+
+    def test_relative_claude_config_dir_refused_before_any_write(self):
+        snap = self.snapshot()
+        with self.assertRaisesRegex(InstallError, "CLAUDE_CONFIG_DIR"):
+            install("claude", self.home, claude_dir="profiles/bots")
+        self.assertEqual(self.snapshot(), snap)
+
+    def test_cli_reads_claude_config_dir(self):
+        profile = self.home / "profile"
+        env = {"HOME": str(self.home), "CLAUDE_CONFIG_DIR": str(profile)}
+        with mock.patch.dict(os.environ, env), redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(main(["install", "--agent", "claude"]), 0)
+        self.assertIn(str(profile / "settings.json"), out.getvalue())
+        self.assertFalse((self.home / ".claude").exists())
+
+    def test_claude_config_dir_ignored_for_codex(self):
+        install("codex", self.home, claude_dir=str(self.home / "profile"))
+        self.assertFalse((self.home / "profile").exists())
+
     def test_symlinked_settings_edited_through_link(self):
         real = self.put("dotfiles/settings.json", SETTINGS)
         os.chmod(real, 0o640)

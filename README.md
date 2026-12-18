@@ -485,7 +485,10 @@ recorded by the hooks and `lrdmem learn`. Add it to a client's config as
 
 `lrdmem install --agent claude|codex|opencode [--dry-run]`: wires lrdmem's hooks (or the OpenCode plugin) and the
 skill into the harness's user config. It validates every file before writing, backs up what it edits, replaces only
-hooks it owns, and with `--dry-run` prints the plan and writes nothing.
+hooks it owns, and with `--dry-run` prints the plan and writes nothing. For Claude Code it honours
+`CLAUDE_CONFIG_DIR` (an absolute path) in place of `~/.claude`, so a profile such as the one Orca runs its bots
+under gets the hooks too: `CLAUDE_CONFIG_DIR="$HOME/Library/Application Support/Orca/claude-profiles/<id>/home"
+lrdmem install --agent claude`. The hooks link Claude's auto-memory under the same directory.
 
 ### Recording what happened
 

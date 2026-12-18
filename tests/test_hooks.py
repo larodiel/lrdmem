@@ -229,6 +229,14 @@ class ClaudeHookTest(_Base):
         self.assertTrue(mem.is_symlink())
         self.assertEqual(mem.resolve(), (self.root / "work" / "app").resolve())
 
+    def test_session_start_links_into_claude_config_dir(self):
+        self.store()
+        os.environ["CLAUDE_CONFIG_DIR"] = str(self.tmp / "profile")
+        self.hook("session-start", self.payload("session_start"))
+        slug = "".join(c if c.isalnum() else "-" for c in str(self.repo))
+        self.assertTrue((self.tmp / "profile" / "projects" / slug / "memory").is_symlink())
+        self.assertFalse((self.tmp / "home" / ".claude").exists())
+
     def test_pre_edit_injects_once_per_session(self):
         self.store()
         text = recalled("src/a.php", PHP_STYLE)

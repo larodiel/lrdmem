@@ -48,9 +48,17 @@ def emit(inp: HookInput, out: HookOutput) -> str:
     return json.dumps({"hookSpecificOutput": {"hookEventName": name, "additionalContext": out.context}}) if name else ""
 
 
+def config_dir() -> Path:
+    """Claude Code's config dir: $CLAUDE_CONFIG_DIR when it is an absolute path (as for Orca's profiles), else
+    ~/.claude."""
+    env = os.environ.get("CLAUDE_CONFIG_DIR", "")
+    path = Path(env).expanduser() if env else None
+    return path if path and path.is_absolute() else Path.home() / ".claude"
+
+
 def link_claude_memory(cwd: Path, repo_dir: Path) -> None:
     """Point Claude's per-path auto-memory dir at repo_dir; an existing symlink is kept, a non-empty dir is backed up."""
-    mem = Path.home() / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(cwd)) / "memory"
+    mem = config_dir() / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(cwd)) / "memory"
     if mem.is_symlink():
         return
     mem.parent.mkdir(parents=True, exist_ok=True)
